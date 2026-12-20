@@ -1,0 +1,65 @@
+### Try the API from VS Code (REST Client) or Rider/Visual Studio after `docker compose up --build`.
+@base = http://localhost:8080
+
+### 1. Tokens (Development only)
+# @name alice
+POST {{base}}/dev/token
+Content-Type: application/json
+
+{ "subject": "alice" }
+
+###
+# @name bob
+POST {{base}}/dev/token
+Content-Type: application/json
+
+{ "subject": "bob" }
+
+###
+# @name teller
+POST {{base}}/dev/token
+Content-Type: application/json
+
+{ "subject": "teller-1", "staff": true }
+
+### 2. Alice opens a participation (katılma) account
+# @name aliceAccount
+POST {{base}}/api/v1/accounts
+Authorization: Bearer {{alice.response.body.access_token}}
+Content-Type: application/json
+
+{ "type": "Participation", "currency": "TRY" }
+
+### 3. Bob opens a current (cari) account
+# @name bobAccount
+POST {{base}}/api/v1/accounts
+Authorization: Bearer {{bob.response.body.access_token}}
+Content-Type: application/json
+
+{ "type": "Current", "currency": "TRY" }
+
+### 4. Teller books a cash deposit for Alice
+POST {{base}}/api/v1/accounts/{{aliceAccount.response.body.id}}/deposits
+Authorization: Bearer {{teller.response.body.access_token}}
+Content-Type: application/json
+
+{ "amount": 10000, "description": "Branch deposit" }
+
+### 5. Alice pays Bob (send twice: the second call is replayed, not paid again)
+POST {{base}}/api/v1/transfers
+Authorization: Bearer {{alice.response.body.access_token}}
+Idempotency-Key: rent-2026-12
+Content-Type: application/json
+
+{ "fromAccountId": "{{aliceAccount.response.body.id}}", "toIban": "{{bobAccount.response.body.iban}}", "amount": 2500.00, "description": "Rent" }
+
+### 6. Statement
+GET {{base}}/api/v1/accounts/{{aliceAccount.response.body.id}}/statement
+Authorization: Bearer {{alice.response.body.access_token}}
+
+### 7. Distribute last month's pool profit (80 % to depositors)
+POST {{base}}/api/v1/admin/profit-distributions
+Authorization: Bearer {{teller.response.body.access_token}}
+Content-Type: application/json
+
+{ "currency": "TRY", "poolProfit": 15000, "customerShareRatio": 0.8, "periodStart": "2026-11-01T00:00:00Z", "periodEnd": "2026-12-01T00:00:00Z" }
