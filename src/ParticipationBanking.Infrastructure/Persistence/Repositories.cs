@@ -45,11 +45,11 @@ internal sealed class PostingRepository(BankingDbContext db) : IPostingRepositor
     }
 
     public async Task<IReadOnlyList<StatementLine>> GetStatementAsync(Guid accountId, DateTimeOffset from, DateTimeOffset to, CancellationToken ct) =>
-        await (from l in db.PostingLines.AsNoTracking()
-               join p in db.Postings.AsNoTracking() on l.PostingId equals p.Id
-               where l.AccountId == accountId && l.BookedAt >= from && l.BookedAt < to
-               orderby l.BookedAt
-               select new StatementLine(p.Id, p.Type, p.Description, l.Amount, l.BalanceAfter, l.BookedAt))
+        await db.PostingLines.AsNoTracking()
+            .Where(l => l.AccountId == accountId && l.BookedAt >= from && l.BookedAt < to)
+            .Join(db.Postings.AsNoTracking(), l => l.PostingId, p => p.Id, (l, p) => new { l, p })
+            .OrderBy(x => x.l.BookedAt)
+            .Select(x => new StatementLine(x.p.Id, x.p.Type, x.p.Description, x.l.Amount, x.l.BalanceAfter, x.l.BookedAt))
             .ToListAsync(ct);
 }
 
